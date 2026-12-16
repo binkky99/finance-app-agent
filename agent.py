@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")  # variables already set in the environment take precedence
 
-MODEL = os.getenv("MODEL") or "claude-sonnet-5-5"
+CLAUDE_MODEL = os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5"
 MAX_TOKENS = int(os.getenv("MAX_TOKENS") or 2048)
 MAX_TURNS = int(os.getenv("MAX_TURNS") or 8)
 STATEMENTS_DIR = (ROOT / (os.getenv("STATEMENTS_DIR") or "data/statements")).resolve()
@@ -101,7 +101,7 @@ def run_agent(question: str) -> str:
 
     for _ in range(MAX_TURNS):
         response = client.messages.create(
-            model=MODEL,
+            model=CLAUDE_MODEL,
             max_tokens=MAX_TOKENS,
             system=SYSTEM_PROMPT,
             tools=TOOLS,
