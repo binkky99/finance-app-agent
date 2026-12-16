@@ -5,6 +5,7 @@ Usage: python agent.py "your question"
 
 import os
 import sys
+import traceback
 from pathlib import Path
 
 import anthropic
@@ -101,7 +102,11 @@ def run_tool(name: str, tool_input: dict) -> str:
 
 
 def run_agent(question: str) -> str:
-    client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from the environment
+    # Reads ANTHROPIC_API_KEY and ANTHROPIC_BASE_URL from the environment.
+    client = anthropic.Anthropic(
+        timeout=anthropic.Timeout(600.0, connect=5.0),
+        max_retries=0,  # otherwise the SDK retries twice, ~3x the wait
+    )
     messages = [{"role": "user", "content": question}]
 
     for _ in range(MAX_TURNS):
@@ -136,7 +141,12 @@ def main() -> None:
     if not question:
         print('Usage: python agent.py "your question"', file=sys.stderr)
         sys.exit(1)
-    print(run_agent(question))
+    try:
+        print(run_agent(question))
+    except anthropic.APIConnectionError as e:
+        print(f"Connection to {e.request.url} failed:", file=sys.stderr)
+        traceback.print_exc()
+        sys.exit(1)
 
 
 if __name__ == "__main__":
