@@ -20,7 +20,7 @@ Everything lives in `agent.py`: a tool-use loop on the Anthropic Messages API.
 
 ## Audit log
 
-`run_tool` appends one JSON line per tool call (input, output, status, run id) to `AUDIT_LOG` (default `data/audit.jsonl`; evals use `data/audit-evals.jsonl`). The logs contain full statement contents and are gitignored.
+`run_tool` appends one JSON line per tool call (input, output, status, run id) to `AUDIT_LOG` (default `data/audit.jsonl`; evals use `data/audit-evals.jsonl`). The logs contain full statement contents and are gitignored. `_check_audit_path` rejects an `AUDIT_LOG` inside `STATEMENTS_DIR`, or inside the repo and not matching `data/audit*.jsonl`.
 
 ## Write restriction
 
