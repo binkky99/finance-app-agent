@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Run: copy `.env.example` to `.env`, set `ANTHROPIC_API_KEY`, then `.venv/bin/python agent.py "your question"`
 - Tests (no API calls): `.venv/bin/python -m pytest tests/`
 - Single test: `.venv/bin/python -m pytest tests/test_paths.py::test_write_notes_writes_only_to_notes_file`
+- Evals (calls the agent's model and the judge; needs `JUDGE_API_KEY`): `.venv/bin/python evals/run.py`, optionally `--case <id>` or `--runs N`. Cases live in `evals/golden.json`; each names a folder of made-up statements in `evals/fixtures/`. Never put real statements there: their contents end up in requests to the judge.
 
 ## Architecture
 
