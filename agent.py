@@ -3,20 +3,21 @@
 Usage: python agent.py "your question"
 """
 
-import json
+import os
 import sys
 from pathlib import Path
 
 import anthropic
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent
-SETTINGS = json.loads((ROOT / "settings.json").read_text(encoding="utf-8"))
+load_dotenv(ROOT / ".env")  # variables already set in the environment take precedence
 
-MODEL = SETTINGS["model"]
-MAX_TOKENS = SETTINGS["max_tokens"]
-MAX_TURNS = SETTINGS["max_turns"]
-STATEMENTS_DIR = (ROOT / SETTINGS["statements_dir"]).resolve()
-NOTES_FILE = (ROOT / SETTINGS["notes_file"]).resolve()
+MODEL = os.getenv("MODEL") or "claude-sonnet-5-5"
+MAX_TOKENS = int(os.getenv("MAX_TOKENS") or 2048)
+MAX_TURNS = int(os.getenv("MAX_TURNS") or 8)
+STATEMENTS_DIR = (ROOT / (os.getenv("STATEMENTS_DIR") or "data/statements")).resolve()
+NOTES_FILE = (ROOT / (os.getenv("NOTES_FILE") or "data/notes.md")).resolve()
 
 SYSTEM_PROMPT = (
     "You are a personal finance analyst. Read statements with the tools and base "
@@ -72,7 +73,7 @@ def read_statement(filename: str) -> str:
 
 
 def write_notes(content: str) -> str:
-    # No path argument: the only writable target is NOTES_FILE from settings.json.
+    # No path argument: the only writable target is NOTES_FILE from the config.
     NOTES_FILE.parent.mkdir(parents=True, exist_ok=True)
     with NOTES_FILE.open("a", encoding="utf-8") as f:
         f.write(content.rstrip() + "\n\n")

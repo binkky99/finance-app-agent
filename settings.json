@@ -1,7 +1,0 @@
-{
-  "model": "claude-sonnet-5-5",
-  "max_tokens": 2048,
-  "max_turns": 8,
-  "statements_dir": "data/statements",
-  "notes_file": "data/notes.md"
-}

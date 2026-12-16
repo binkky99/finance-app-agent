@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - Setup: `uv venv .venv && VIRTUAL_ENV=.venv uv pip install -r requirements.txt` (plain `python -m venv` needs the `python3-venv` apt package here)
-- Run: `ANTHROPIC_API_KEY=... .venv/bin/python agent.py "your question"`
+- Run: copy `.env.example` to `.env`, set `ANTHROPIC_API_KEY`, then `.venv/bin/python agent.py "your question"`
 - Tests (no API calls): `.venv/bin/python -m pytest tests/`
 - Single test: `.venv/bin/python -m pytest tests/test_paths.py::test_write_notes_writes_only_to_notes_file`
 
@@ -13,20 +13,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Everything lives in `agent.py`: a tool-use loop on the Anthropic Messages API.
 
-- `run_agent` sends the question, and while `stop_reason == "tool_use"` it executes each tool call with `run_tool` and returns the results. It stops after `max_turns`.
+- `run_agent` sends the question, and while `stop_reason == "tool_use"` it executes each tool call with `run_tool` and returns the results. It stops after `MAX_TURNS`.
 - Three tools are exposed: `list_statements`, `read_statement(filename)`, and `write_notes(content)`.
-- `settings.json` is the single source of config: model, token and turn limits, `statements_dir`, and `notes_file`. `agent.py` loads it at import time.
+- Config comes from environment variables, loaded from `.env` at import time (existing env vars take precedence). `.env.example` lists them; all but the API key have defaults in `agent.py`.
 
 ## Write restriction
 
-The agent may write only to `notes_file` (`data/notes.md`). This is enforced in code, not by the model:
+The agent may write only to `NOTES_FILE` (default `data/notes.md`). This is enforced in code, not by the model:
 
 - `write_notes` takes no path argument and always appends to `NOTES_FILE`.
-- `read_statement` resolves the path and rejects anything outside `statements_dir`.
+- `read_statement` resolves the path and rejects anything outside `STATEMENTS_DIR`.
 
 Keep it this way. Do not add a tool that accepts a path for writing. The path tests in `tests/test_paths.py` guard this.
 
 ## Notes
 
 - `data/statements/sample.csv` is made-up sample data for testing.
-- The API key comes only from the `ANTHROPIC_API_KEY` environment variable.
+- The API key is read from `ANTHROPIC_API_KEY` (environment or `.env`). `.env` is gitignored.
