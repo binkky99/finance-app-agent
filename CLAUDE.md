@@ -24,7 +24,9 @@ Everything lives in `agent.py`: a tool-use loop on the Anthropic Messages API.
 
 ## Write restriction
 
-The agent's tools may write only to `NOTES_FILE` (default `data/notes.md`); the audit log is written by the harness. This is enforced in code, not by the model:
+The only file the model can write to is `NOTES_FILE` (default `data/notes.md`), through the `write_notes` tool. The audit log is separate: `run_tool` writes it automatically on every tool call, and the model has no tool to write or edit it.
+
+The restriction is enforced in code, not by the model:
 
 - `write_notes` takes no path argument and always appends to `NOTES_FILE`.
 - `read_statement` resolves the path and rejects anything outside `STATEMENTS_DIR`.
