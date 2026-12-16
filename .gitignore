@@ -1,0 +1,9 @@
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+
+# Personal financial data: only the made-up sample is committed
+data/statements/*
+!data/statements/sample.csv
+data/notes.md

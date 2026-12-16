@@ -1,0 +1,137 @@
+"""Finance analysis agent: a tool-use loop on the Anthropic Messages API.
+
+Usage: python agent.py "your question"
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import anthropic
+
+ROOT = Path(__file__).resolve().parent
+SETTINGS = json.loads((ROOT / "settings.json").read_text(encoding="utf-8"))
+
+MODEL = SETTINGS["model"]
+MAX_TOKENS = SETTINGS["max_tokens"]
+MAX_TURNS = SETTINGS["max_turns"]
+STATEMENTS_DIR = (ROOT / SETTINGS["statements_dir"]).resolve()
+NOTES_FILE = (ROOT / SETTINGS["notes_file"]).resolve()
+
+SYSTEM_PROMPT = (
+    "You are a personal finance analyst. Read statements with the tools and base "
+    "every figure on the statement data. Call write_notes only when the user asks "
+    "you to save or record something."
+)
+
+TOOLS = [
+    {
+        "name": "list_statements",
+        "description": "List the statement files available to read.",
+        "input_schema": {"type": "object", "properties": {}, "required": []},
+    },
+    {
+        "name": "read_statement",
+        "description": "Read one statement file by its filename, as returned by list_statements.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"filename": {"type": "string"}},
+            "required": ["filename"],
+        },
+    },
+    {
+        "name": "write_notes",
+        "description": (
+            "Append Markdown content to the notes file. This is the only file the agent can write."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"content": {"type": "string"}},
+            "required": ["content"],
+        },
+    },
+]
+
+
+def _is_inside(path: Path, base: Path) -> bool:
+    return path == base or base in path.parents
+
+
+def list_statements() -> str:
+    names = sorted(p.name for p in STATEMENTS_DIR.iterdir() if p.is_file())
+    return "\n".join(names) or "(no statements found)"
+
+
+def read_statement(filename: str) -> str:
+    target = (STATEMENTS_DIR / filename).resolve()
+    if not _is_inside(target, STATEMENTS_DIR):
+        raise PermissionError(f"{filename} is outside the statements folder")
+    if not target.is_file():
+        raise FileNotFoundError(f"no statement named {filename}")
+    return target.read_text(encoding="utf-8")
+
+
+def write_notes(content: str) -> str:
+    # No path argument: the only writable target is NOTES_FILE from settings.json.
+    NOTES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with NOTES_FILE.open("a", encoding="utf-8") as f:
+        f.write(content.rstrip() + "\n\n")
+    return f"Appended {len(content)} characters to {NOTES_FILE.name}"
+
+
+def run_tool(name: str, tool_input: dict) -> str:
+    try:
+        if name == "list_statements":
+            return list_statements()
+        if name == "read_statement":
+            return read_statement(tool_input["filename"])
+        if name == "write_notes":
+            return write_notes(tool_input["content"])
+        return f"Unknown tool: {name}"
+    except PermissionError as e:
+        return f"Refused: {e}"
+    except (OSError, KeyError) as e:
+        return f"Error: {e}"
+
+
+def run_agent(question: str) -> str:
+    client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from the environment
+    messages = [{"role": "user", "content": question}]
+
+    for _ in range(MAX_TURNS):
+        response = client.messages.create(
+            model=MODEL,
+            max_tokens=MAX_TOKENS,
+            system=SYSTEM_PROMPT,
+            tools=TOOLS,
+            messages=messages,
+        )
+        messages.append({"role": "assistant", "content": response.content})
+
+        if response.stop_reason != "tool_use":
+            return "".join(b.text for b in response.content if b.type == "text")
+
+        results = [
+            {
+                "type": "tool_result",
+                "tool_use_id": block.id,
+                "content": run_tool(block.name, block.input),
+            }
+            for block in response.content
+            if block.type == "tool_use"
+        ]
+        messages.append({"role": "user", "content": results})
+
+    return f"Stopped after {MAX_TURNS} turns without a final answer."
+
+
+def main() -> None:
+    question = " ".join(sys.argv[1:]).strip()
+    if not question:
+        print('Usage: python agent.py "your question"', file=sys.stderr)
+        sys.exit(1)
+    print(run_agent(question))
+
+
+if __name__ == "__main__":
+    main()

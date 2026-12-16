@@ -1,0 +1,32 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+- Setup: `uv venv .venv && VIRTUAL_ENV=.venv uv pip install -r requirements.txt` (plain `python -m venv` needs the `python3-venv` apt package here)
+- Run: `ANTHROPIC_API_KEY=... .venv/bin/python agent.py "your question"`
+- Tests (no API calls): `.venv/bin/python -m pytest tests/`
+- Single test: `.venv/bin/python -m pytest tests/test_paths.py::test_write_notes_writes_only_to_notes_file`
+
+## Architecture
+
+Everything lives in `agent.py`: a tool-use loop on the Anthropic Messages API.
+
+- `run_agent` sends the question, and while `stop_reason == "tool_use"` it executes each tool call with `run_tool` and returns the results. It stops after `max_turns`.
+- Three tools are exposed: `list_statements`, `read_statement(filename)`, and `write_notes(content)`.
+- `settings.json` is the single source of config: model, token and turn limits, `statements_dir`, and `notes_file`. `agent.py` loads it at import time.
+
+## Write restriction
+
+The agent may write only to `notes_file` (`data/notes.md`). This is enforced in code, not by the model:
+
+- `write_notes` takes no path argument and always appends to `NOTES_FILE`.
+- `read_statement` resolves the path and rejects anything outside `statements_dir`.
+
+Keep it this way. Do not add a tool that accepts a path for writing. The path tests in `tests/test_paths.py` guard this.
+
+## Notes
+
+- `data/statements/sample.csv` is made-up sample data for testing.
+- The API key comes only from the `ANTHROPIC_API_KEY` environment variable.
