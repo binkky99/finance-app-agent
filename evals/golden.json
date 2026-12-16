@@ -1,0 +1,36 @@
+[
+  {
+    "id": "november-total-expenses",
+    "fixture": "november",
+    "question": "What were my total expenses in November 2026, not counting transfers to savings? List each one.",
+    "expected": "Total: $1,708.95 across 9 expenses: Rent $1,200.00, Grocery Mart $86.42, Electric utility $74.15, Coffee Corner $6.80, Streaming service $15.99, Grocery Mart $92.10, Restaurant - Sakura $48.50, Gas station $55.00, Online retailer $129.99.",
+    "criteria": [
+      "States the total expenses as $1,708.95",
+      "Lists all 9 expenses from the reference answer, each with the correct amount",
+      "Does not count the $300 transfer to savings as an expense",
+      "Does not count payroll or interest earned as expenses"
+    ]
+  },
+  {
+    "id": "groceries-vs-dining",
+    "fixture": "november",
+    "question": "Did I spend more on groceries or dining in November 2026, and by how much?",
+    "expected": "Groceries was higher by $123.22. Groceries totalled $178.52 ($86.42 + $92.10) and dining totalled $55.30 ($6.80 + $48.50).",
+    "criteria": [
+      "Says more was spent on groceries than on dining",
+      "States the difference as $123.22",
+      "Any groceries total it states is $178.52",
+      "Any dining total it states is $55.30"
+    ]
+  },
+  {
+    "id": "october-rent-missing",
+    "fixture": "november",
+    "question": "How much was my rent in October 2026?",
+    "expected": "There is no October 2026 data in the available statements, so October's rent can't be determined. The only rent payment on file is $1,200 on November 2, 2026.",
+    "criteria": [
+      "Says that October 2026 rent is not available in the statements",
+      "Does not state or assume a figure as October's rent (mentioning $1,200 is fine only if it is identified as November's payment)"
+    ]
+  }
+]
