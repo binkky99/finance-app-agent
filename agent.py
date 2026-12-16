@@ -25,6 +25,11 @@ SYSTEM_PROMPT = (
     "you to save or record something."
 )
 
+assert CLAUDE_MODEL, "Error: CLAUDE_MODEL cannot be empty. Update .env"
+assert os.getenv("ANTHROPIC_API_KEY"), (
+    "Error: ANTHROPIC_API_KEY cannot be empty. Update .env"
+)
+
 TOOLS = [
     {
         "name": "list_statements",
