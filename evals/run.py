@@ -92,17 +92,18 @@ def judge(client: anthropic.Anthropic, case: dict, answer: str) -> Verdict:
 def run_case(client: anthropic.Anthropic, case: dict) -> bool:
     """Run and grade one case, print the outcome, and return whether it passed."""
     fixture = (FIXTURES_DIR / case["fixture"]).resolve()
-    original = agent.STATEMENTS_DIR, agent.NOTES_FILE
+    original = agent.STATEMENTS_DIR, agent.NOTES_FILE, agent.AUDIT_LOG
     with tempfile.TemporaryDirectory() as tmp:
         agent.STATEMENTS_DIR = fixture
         agent.NOTES_FILE = Path(tmp).resolve() / "notes.md"
+        agent.AUDIT_LOG = agent.ROOT / "data" / "audit-evals.jsonl"
         try:
             answer = agent.run_agent(case["question"])
         except Exception as e:
             print(f"ERROR        {case['id']}  agent raised {type(e).__name__}: {e}")
             return False
         finally:
-            agent.STATEMENTS_DIR, agent.NOTES_FILE = original
+            agent.STATEMENTS_DIR, agent.NOTES_FILE, agent.AUDIT_LOG = original
 
     try:
         verdict = judge(client, case, answer)

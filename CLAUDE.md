@@ -18,9 +18,13 @@ Everything lives in `agent.py`: a tool-use loop on the Anthropic Messages API.
 - Three tools are exposed: `list_statements`, `read_statement(filename)`, and `write_notes(content)`.
 - Config comes from environment variables, loaded from `.env` at import time (existing env vars take precedence). `.env.example` lists them; all but the API key have defaults in `agent.py`.
 
+## Audit log
+
+`run_tool` appends one JSON line per tool call (input, output, status, run id) to `AUDIT_LOG` (default `data/audit.jsonl`; evals use `data/audit-evals.jsonl`). The logs contain full statement contents and are gitignored.
+
 ## Write restriction
 
-The agent may write only to `NOTES_FILE` (default `data/notes.md`). This is enforced in code, not by the model:
+The agent's tools may write only to `NOTES_FILE` (default `data/notes.md`); the audit log is written by the harness. This is enforced in code, not by the model:
 
 - `write_notes` takes no path argument and always appends to `NOTES_FILE`.
 - `read_statement` resolves the path and rejects anything outside `STATEMENTS_DIR`.

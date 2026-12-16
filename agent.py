@@ -3,9 +3,13 @@
 Usage: python agent.py "your question"
 """
 
+import json
 import os
 import sys
+import time
 import traceback
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 import anthropic
@@ -19,6 +23,7 @@ MAX_TOKENS = int(os.getenv("MAX_TOKENS") or 2048)
 MAX_TURNS = int(os.getenv("MAX_TURNS") or 8)
 STATEMENTS_DIR = (ROOT / (os.getenv("STATEMENTS_DIR") or "data/statements")).resolve()
 NOTES_FILE = (ROOT / (os.getenv("NOTES_FILE") or "data/notes.md")).resolve()
+AUDIT_LOG = (ROOT / (os.getenv("AUDIT_LOG") or "data/audit.jsonl")).resolve()
 
 SYSTEM_PROMPT = (
     "You are a personal finance analyst. Read statements with the tools and base "
@@ -86,19 +91,64 @@ def write_notes(content: str) -> str:
     return f"Appended {len(content)} characters to {NOTES_FILE.name}"
 
 
-def run_tool(name: str, tool_input: dict) -> str:
+def _dispatch(name: str, tool_input: dict) -> tuple[str, str]:
+    """Run one tool and return (audit status, output for the model)."""
     try:
         if name == "list_statements":
-            return list_statements()
+            return "ok", list_statements()
         if name == "read_statement":
-            return read_statement(tool_input["filename"])
+            return "ok", read_statement(tool_input["filename"])
         if name == "write_notes":
-            return write_notes(tool_input["content"])
-        return f"Unknown tool: {name}"
+            return "ok", write_notes(tool_input["content"])
+        return "unknown_tool", f"Unknown tool: {name}"
     except PermissionError as e:
-        return f"Refused: {e}"
+        return "refused", f"Refused: {e}"
     except (OSError, KeyError) as e:
-        return f"Error: {e}"
+        return "error", f"Error: {e}"
+
+
+def _audit(record: dict) -> None:
+    try:
+        line = json.dumps(record, default=repr) + "\n"
+        AUDIT_LOG.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(AUDIT_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
+            f.write(line)
+    except (OSError, ValueError) as e:
+        print(f"Warning: could not write audit log {AUDIT_LOG}: {e}", file=sys.stderr)
+
+
+def run_tool(
+    name: str,
+    tool_input: dict,
+    *,
+    run_id: str | None = None,
+    turn: int | None = None,
+    tool_use_id: str | None = None,
+) -> str:
+    start = time.perf_counter()
+    status, output = "exception", None
+    try:
+        status, output = _dispatch(name, tool_input)
+        return output
+    except BaseException as e:
+        output = f"{type(e).__name__}: {e}"
+        raise
+    finally:
+        _audit(
+            {
+                "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "run_id": run_id,
+                "turn": turn,
+                "tool_use_id": tool_use_id,
+                "model": CLAUDE_MODEL,
+                "tool": name,
+                "input": tool_input,
+                "status": status,
+                "output": output,
+                "duration_ms": round((time.perf_counter() - start) * 1000, 1),
+            }
+        )
 
 
 def run_agent(question: str) -> str:
@@ -108,8 +158,9 @@ def run_agent(question: str) -> str:
         max_retries=0,  # otherwise the SDK retries twice, ~3x the wait
     )
     messages = [{"role": "user", "content": question}]
+    run_id = str(uuid.uuid4())
 
-    for _ in range(MAX_TURNS):
+    for turn in range(1, MAX_TURNS + 1):
         response = client.messages.create(
             model=CLAUDE_MODEL,
             max_tokens=MAX_TOKENS,
@@ -126,7 +177,9 @@ def run_agent(question: str) -> str:
             {
                 "type": "tool_result",
                 "tool_use_id": block.id,
-                "content": run_tool(block.name, block.input),
+                "content": run_tool(
+                    block.name, block.input, run_id=run_id, turn=turn, tool_use_id=block.id
+                ),
             }
             for block in response.content
             if block.type == "tool_use"

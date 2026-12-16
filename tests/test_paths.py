@@ -14,6 +14,7 @@ def sandbox(tmp_path, monkeypatch):
     secret.write_text("do not read", encoding="utf-8")
     monkeypatch.setattr(agent, "STATEMENTS_DIR", statements.resolve())
     monkeypatch.setattr(agent, "NOTES_FILE", (tmp_path / "notes.md").resolve())
+    monkeypatch.setattr(agent, "AUDIT_LOG", tmp_path / "audit.jsonl")
     return tmp_path
 
 
