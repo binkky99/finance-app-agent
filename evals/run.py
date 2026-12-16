@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 import anthropic
@@ -92,26 +93,29 @@ def judge(client: anthropic.Anthropic, case: dict, answer: str) -> Verdict:
 def run_case(client: anthropic.Anthropic, case: dict) -> bool:
     """Run and grade one case, print the outcome, and return whether it passed."""
     fixture = (FIXTURES_DIR / case["fixture"]).resolve()
-    original = agent.STATEMENTS_DIR, agent.NOTES_FILE
+    run_id = str(uuid.uuid4())
+    label = f"{case['id']}  run_id={run_id}"
+    original = agent.STATEMENTS_DIR, agent.NOTES_FILE, agent.AUDIT_LOG
     with tempfile.TemporaryDirectory() as tmp:
         agent.STATEMENTS_DIR = fixture
         agent.NOTES_FILE = Path(tmp).resolve() / "notes.md"
+        agent.AUDIT_LOG = agent.ROOT / "data" / "audit-evals.jsonl"
         try:
-            answer = agent.run_agent(case["question"])
+            answer = agent.run_agent(case["question"], run_id=run_id, case_id=case["id"])
         except Exception as e:
-            print(f"ERROR        {case['id']}  agent raised {type(e).__name__}: {e}")
+            print(f"ERROR        {label}  agent raised {type(e).__name__}: {e}")
             return False
         finally:
-            agent.STATEMENTS_DIR, agent.NOTES_FILE = original
+            agent.STATEMENTS_DIR, agent.NOTES_FILE, agent.AUDIT_LOG = original
 
     try:
         verdict = judge(client, case, answer)
     except Exception as e:
-        print(f"JUDGE ERROR  {case['id']}  {type(e).__name__}: {e}")
+        print(f"JUDGE ERROR  {label}  {type(e).__name__}: {e}")
         return False
 
     passed = all(r.passed for r in verdict.results)
-    print(f"{'PASS' if passed else 'FAIL':<12} {case['id']}")
+    print(f"{'PASS' if passed else 'FAIL':<12} {label}")
     if not passed:
         for criterion, result in zip(case["criteria"], verdict.results):
             print(f"    [{'ok' if result.passed else 'x'}] {criterion}")

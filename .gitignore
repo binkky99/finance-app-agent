@@ -7,3 +7,5 @@ __pycache__/
 data/statements/*
 !data/statements/sample.csv
 data/notes.md
+# Audit logs contain full statement contents
+data/audit*.jsonl
